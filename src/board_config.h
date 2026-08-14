@@ -16,13 +16,6 @@
 #define ICCX_SYNC_ZERO_COUNT 525
 #define ICCX_SYNC_AA_COUNT 40
 
-
-/* Some ICCC/firmware revisions accept ACIO commands without the AA echo. */
-#define ICCX_ALLOW_ENUM_WITHOUT_SYNC 1
-
-/* Log raw bridge chunks on the separate debug CDC for protocol comparison. */
-#define ICCX_BRIDGE_TRACE 0
-
 /* ICCC uses the encrypted FeliCa-capable protocol by default. */
 #define ICCX_ENCRYPTED_DEFAULT true
 

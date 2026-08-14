@@ -8,6 +8,7 @@
 #include "tusb.h"
 
 #include "board_config.h"
+#include "debug.h"
 
 #define ACIO_RX_TIMEOUT_US 1000000u
 #define ACIO_SYNC_TIMEOUT_US 5000000u
@@ -50,11 +51,17 @@ void acio_uart_init(void)
     uart_set_fifo_enabled(ICCX_UART, true);
 }
 
+void acio_uart_drain(void)
+{
+    while (uart_is_readable(ICCX_UART)) (void)uart_getc(ICCX_UART);
+}
+
 void acio_wait_ms(uint32_t milliseconds)
 {
     absolute_time_t deadline = make_timeout_time_ms(milliseconds);
     while (absolute_time_diff_us(get_absolute_time(), deadline) > 0) {
         tud_task();
+        debug_task();
         tight_loop_contents();
     }
 }
@@ -63,6 +70,7 @@ static bool read_byte_until(uint8_t *byte, absolute_time_t deadline)
 {
     while (!uart_is_readable(ICCX_UART)) {
         tud_task();
+        debug_task();
         if (absolute_time_diff_us(get_absolute_time(), deadline) <= 0) {
             return false;
         }
@@ -100,6 +108,7 @@ static bool acio_send(const uint8_t *buffer, size_t length)
     }
     uart_write_blocking(ICCX_UART, wire, pos);
     uart_tx_wait_blocking(ICCX_UART);
+    debug_uart_trace("TX", wire, pos);
     return true;
 }
 
@@ -144,22 +153,32 @@ static int acio_receive(uint8_t *buffer, size_t expected_payload_size)
         last_error = ACIO_ERROR_RESPONSE_LENGTH;
         return -1;
     }
-    for (size_t i = 0; i < payload_size + 1; i++) { /* payload + checksum */
+    if (payload_size > sizeof(((acio_message_t *)0)->raw)) {
+        last_error = ACIO_ERROR_RESPONSE_LENGTH;
+        return -1;
+    }
+    for (size_t i = 0; i < payload_size; i++) {
         if (!read_decoded_byte(&buffer[length++], deadline)) {
             last_error = ACIO_ERROR_RESPONSE_TIMEOUT;
             return -1;
         }
     }
+    uint8_t received_checksum;
+    if (!read_decoded_byte(&received_checksum, deadline)) {
+        last_error = ACIO_ERROR_RESPONSE_TIMEOUT;
+        return -1;
+    }
 
     uint8_t checksum = 0;
-    for (size_t i = 0; i < length - 1; i++) {
+    for (size_t i = 0; i < length; i++) {
         checksum += buffer[i];
     }
-    if (checksum != buffer[length - 1]) {
+    if (checksum != received_checksum) {
         last_error = ACIO_ERROR_RESPONSE_CHECKSUM;
         return -1;
     }
-    return (int)(length - 1);
+    debug_uart_trace("RX", buffer, (unsigned)length);
+    return (int)length;
 }
 
 bool acio_send_and_recv(acio_message_t *msg, size_t expected_payload_size)
@@ -194,7 +213,10 @@ static bool acio_sync(void)
          * the known-working CDC bridge: 00 x525 followed by AA x40. */
         for (uint i = 0; i < ICCX_SYNC_ZERO_COUNT; i++) {
             uart_putc_raw(ICCX_UART, 0);
-            if ((i & 0x0f) == 0) tud_task();
+            if ((i & 0x0f) == 0) {
+                tud_task();
+                debug_task();
+            }
         }
         for (uint i = 0; i < ICCX_SYNC_AA_COUNT; i++) {
             uart_putc_raw(ICCX_UART, AC_IO_SOF);
@@ -205,6 +227,7 @@ static bool acio_sync(void)
         absolute_time_t response_deadline = make_timeout_time_us(1000000);
         while (absolute_time_diff_us(get_absolute_time(), response_deadline) > 0) {
             tud_task();
+            debug_task();
             if (!uart_is_readable(ICCX_UART)) {
                 tight_loop_contents();
                 continue;
@@ -227,13 +250,7 @@ bool acio_open(void)
 {
     last_error = ACIO_ERROR_NONE;
     bool synchronized = acio_sync();
-    if (!synchronized) {
-#if ICCX_ALLOW_ENUM_WITHOUT_SYNC
-        /* Continue with the real ACIO command as a compatibility fallback. */
-#else
-        return false;
-#endif
-    }
+    if (!synchronized) return false;
 
     acio_message_t msg = {0};
     msg.code = acio_u16(AC_IO_CMD_ASSIGN_ADDRS);

@@ -14,7 +14,11 @@ add_executable(wavepass_pico
     src/iccx.c
     src/cipher.c
     src/cardio.c
+    src/cli.c
+    src/commands.c
+    src/save.c
     src/debug.c
+    src/settings.c
     src/bridge.c
     src/light.c
     src/usb_descriptors.c
@@ -27,9 +31,11 @@ pico_generate_pio_header(wavepass_pico ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
 
 target_link_libraries(wavepass_pico PRIVATE
     pico_stdlib
+    pico_multicore
     hardware_uart
     hardware_pio
     hardware_dma
+    hardware_flash
     tinyusb_device
     tinyusb_board
 )

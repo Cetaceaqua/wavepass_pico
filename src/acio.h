@@ -35,6 +35,7 @@ typedef enum {
 } acio_error_t;
 
 void acio_uart_init(void);
+void acio_uart_drain(void);
 void acio_wait_ms(uint32_t milliseconds);
 bool acio_open(void);
 bool acio_send_and_recv(acio_message_t *msg, size_t expected_payload_size);

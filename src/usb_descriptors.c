@@ -12,7 +12,7 @@ static const tusb_desc_device_t device_descriptor = {
     .bLength = sizeof(tusb_desc_device_t), .bDescriptorType = TUSB_DESC_DEVICE,
     .bcdUSB = 0x0200, .bDeviceClass = 0, .bDeviceSubClass = 0, .bDeviceProtocol = 0,
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE, .idVendor = USB_VID, .idProduct = USB_PID,
-    .bcdDevice = 0x0101, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
+    .bcdDevice = 0x0102, .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
     .bNumConfigurations = 1,
 };
 
@@ -47,8 +47,8 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 
 static char serial_number[17];
 static const char *strings[] = {
-    (const char[]){0x09, 0x04}, "Wavepass Pico", "ICCC CardIO", serial_number,
-    "Wavepass Pico CardIO", "AIC Pico LED", "Wavepass Pico Debug", "Wavepass Pico ICCC Bridge", "", "Red Light", "Green Light", "Blue Light",
+    (const char[]){0x09, 0x04}, "Wavepass Pico", "Wavepass Pico", serial_number,
+    "Wavepass Pico", "Wavepass Pico", "Wavepass Pico CLI Port", "Wavepass Pico ICCx Native Port", "", "Red", "Green", "Blue",
 };
 
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
@@ -62,8 +62,10 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
     }
     if (index == 3) {
         pico_unique_board_id_t id;
+        uint64_t serial;
         pico_get_unique_board_id(&id);
-        snprintf(serial_number, sizeof(serial_number), "%016llx", (unsigned long long)*(uint64_t *)&id);
+        memcpy(&serial, &id, sizeof(serial));
+        snprintf(serial_number, sizeof(serial_number), "%016llx", (unsigned long long)serial);
     }
     const char *source = index < sizeof(strings) / sizeof(strings[0]) ? strings[index] : "Unknown";
     size_t length = strlen(source);

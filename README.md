@@ -22,23 +22,41 @@ The serial connector on ICCC is RS-232, so it must go through a MAX3232. Do not 
 
 ## USB HID
 
-The device exposes two HID interfaces and one independent USB CDC ACM debug serial port:
+The device exposes two HID interfaces and two independent USB CDC ACM serial ports:
 
 1. CardIO: report ID 1 for ISO15693 / e-Amusement UID and report ID 2 for FeliCa UID, each with eight bytes. This matches WavepassReader and aic_pico.
 2. LED: the aic_pico light report descriptor and output report ID 3. The first three output bytes are RGB and are copied to all six pixels. Its Ordinal usages and RGB string slots are retained (`8..11` and `9..12`).
-3. Debug serial: open the `Wavepass Pico Debug` COM port at any terminal setting (USB CDC ignores the baud setting). It reports ICCC connection attempts, successful initialization, communication failures/reconnects, each CardIO HID report with card type and eight-byte UID, and received light RGB values. No game needs to be running to use this port. It is a USB virtual COM port, not GP0/GP1.
+3. CLI serial: open the `Wavepass Pico CLI Port` at any terminal setting (USB CDC ignores the baud setting). It is an interactive command port modeled on aic_pico's CLI rather than a print-only debug port. No game needs to be running to use this port. It is a USB virtual COM port, not GP0/GP1.
+4. Native serial: `Wavepass Pico ICCx Native Port` is normally idle. Select native mode from the CLI when a transparent CH340-equivalent UART port is needed.
 
 SpiceTools / Spice2x can therefore keep using their existing CardIO and light handling. The light interface remains separate from CardIO so adding it does not change CardIO report IDs or payloads.
 
+## CLI and runtime settings
+
+Connect a Chromium-based Web Serial Terminal to `Wavepass Pico CLI Port`, press Enter, then run `help`. The aic_pico-compatible terminal is available at [iidx_pico CLI Tool](https://whowechina.github.io/iidx_pico/Tools/cli_tool.html). The terminal must assert DTR; browser serial terminals normally do this when connecting. Commands are ASCII and accept CRLF or LF.
+
+| Command | Function |
+| --- | --- |
+| `display` | Displays system, light, reader, detected-card, and saved-settings information. |
+| `mode cardio` / `mode native` | Selects CardIO operation or the transparent native CDC/UART serial port. |
+| `encrypted on` / `encrypted off` | Selects the encrypted or plaintext native ICCx protocol. |
+| `interval 250..60000` | Sets the minimum interval between repeated HID reports for a held card. |
+| `monitor on` / `monitor off` | Enables/disables protocol, HID, Flash, and UART diagnostic logs. When disabled, the CLI remains quiet except for command echo/results. In native mode it also shows UART-to-USB / USB-to-UART chunks. Monitoring does not insert or remove UART bytes. |
+| `light hid|reactive|white|breathe|rainbow|off` | Selects HID lighting, reactive lighting, constant white, white breathing, rainbow animation, or off. |
+| `level <idle> <active>` | Sets reactive-mode white idle and rainbow active brightness levels from 0 to 255. |
+| `save` | Stores the current runtime settings in the final Pico Flash sector. |
+| `factory` | Restores default settings and saves them immediately. |
+| `update` | Enters the RP2040 BOOTSEL USB drive. |
+
+`?` is the CLI help command. The initial settings use CardIO mode, encrypted ICCC protocol, a 3000 ms report interval, HID lighting, and monitoring disabled. The command framework and the final-Flash-sector page rotation scheme are adapted directly from aic_pico; settings changes schedule a Flash save after five seconds, while `save` requests it immediately. `factory` restores defaults and requests an immediate save.
+
 ## Raw UART Bridge Test
 
-Set `ICCX_USB_BRIDGE_MODE` to `1` in `src/board_config.h` for raw transport validation. In this diagnostic mode the firmware leaves HID lighting available, but does not run ACIO or CardIO polling. A second CDC ACM port named `Wavepass Pico ICCC Bridge` forwards every UART0 byte to USB and every byte received from USB to UART0 unchanged. It is the Pico equivalent of the CH340 test path.
+Run `mode native` from the CLI for raw transport validation. In this diagnostic mode the firmware leaves HID lighting available, but does not run ACIO or CardIO polling. The second CDC ACM port named `Wavepass Pico ICCx Native Port` forwards every UART0 byte to USB and every byte received from USB to UART0 unchanged. It is the Pico equivalent of the CH340 test path. `ICCX_USB_BRIDGE_MODE` remains the compile-time default used on first boot or after `factory`, but no rebuild is required for normal mode changes.
 
-Open this bridge COM port in the same application and at the same serial settings that work with CH340 (normally 57600 8N1). Use the separate `Wavepass Pico Debug` COM port only to see the bridge-mode confirmation. After the transport test, set `ICCX_USB_BRIDGE_MODE` to `0` and rebuild to restore native ICCC/CardIO operation.
+Open this native serial COM port in the same application and at the same serial settings that work with CH340 (normally 57600 8N1). Use the separate `Wavepass Pico CLI Port` for confirmation or `monitor on`; use `mode cardio` to restore ICCC/CardIO operation.
 
-Set `ICCX_BRIDGE_TRACE` to `1` only while capturing the initialization exchange. The debug port records the first 128 bytes in each direction without adding data to the bridge COM port.
-
-With `ICCX_BRIDGE_TRACE=1`, the Debug COM port also prints each raw bridge chunk as hexadecimal. This is intended to compare the working CH340 byte stream with native ACIO frames.
+Use `monitor on` only while capturing the initialization exchange. The CLI prints every chunk in each direction without adding data to the bridge COM port. It is intended to compare the working CH340 byte stream with native ACIO frames.
 
 ## ICCx UART behavior
 
@@ -47,7 +65,6 @@ The original Arduino code uses `Serial1.begin(57600)` and blocking `readBytes()`
 * RP2040 UART0 is explicitly configured as 57600 8N1 with FIFO enabled and no hardware flow control.
 * ACIO bytes are read by a bounded state machine. Native synchronization replays the `00 x525 -> AA x40` preamble captured from the known-working Spice2x/CH340 path, then waits for an ICCC `AA` response; the whole pattern is retried within a 5 s deadline. Normal response bytes have a 1 s deadline.
 * ACIO byte escaping, checksum validation, sequence-number generation, node enumeration, version queries, startup, queue-loop initialization, key exchange, cipher evolution, and encrypted-poll CRC validation retain the original protocol flow.
-* A compatibility fallback can send node enumeration even when the optional `0xAA` synchronization echo is absent (`ICCX_ALLOW_ENUM_WITHOUT_SYNC`).
 * ICCB/ICCC encrypted poll preserves the original 60 ms pre-poll delay. Initialization keeps the original 200 ms queue/key-exchange waits. A failed transaction returns control to the main loop, which retries initialization after 250 ms rather than adding arbitrary delays to successful traffic.
 * LED transport uses PIO plus DMA. A six-pixel transfer takes about 180 us on the peripheral, without disabling CPU interrupts or bit-banging the UART.
 

@@ -6,7 +6,9 @@
 
 #include "tusb.h"
 
-#define DEBUG_BUFFER_SIZE 1024u
+#include "settings.h"
+
+#define DEBUG_BUFFER_SIZE 4096u
 
 static char buffer[DEBUG_BUFFER_SIZE];
 static unsigned write_pos;
@@ -35,6 +37,20 @@ void debug_printf(const char *format, ...)
     for (unsigned i = 0; i < count; i++) queue_byte(message[i]);
 }
 
+void debug_event_printf(const char *format, ...)
+{
+    if (!settings_uart_monitor()) return;
+    char message[192];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(message, sizeof(message), format, args);
+    va_end(args);
+    if (length <= 0) return;
+    unsigned count = (unsigned)length;
+    if (count >= sizeof(message)) count = sizeof(message) - 1u;
+    for (unsigned i = 0; i < count; i++) queue_byte(message[i]);
+}
+
 void debug_task(void)
 {
     if (!tud_cdc_n_connected(0) || read_pos == write_pos) return;
@@ -51,4 +67,24 @@ void debug_task(void)
         read_pos = (read_pos + written) % DEBUG_BUFFER_SIZE;
         tud_cdc_n_write_flush(0);
     }
+}
+
+void debug_uart_trace(const char *direction, const uint8_t *data, unsigned length)
+{
+    if (!settings_uart_monitor()) return;
+    char message[192];
+    int written = snprintf(message, sizeof(message), "[UART %s]", direction);
+    if (written < 0) return;
+    size_t position = (size_t)written;
+    for (unsigned i = 0; i < length && position + 4 < sizeof(message); i++) {
+        written = snprintf(message + position, sizeof(message) - position, " %02X", data[i]);
+        if (written < 0) return;
+        position += (size_t)written;
+    }
+    if (position + 3 < sizeof(message)) {
+        message[position++] = '\r';
+        message[position++] = '\n';
+        message[position] = '\0';
+    }
+    debug_printf("%s", message);
 }
