@@ -27,9 +27,16 @@ Based on **CrazyRedMachine**'s [WavepassReader](https://github.com/CrazyRedMachi
 | :---: | --- | --- | --- |
 | GP0 | UART0 TX | TTL RXD (T1IN) to RS-232 TXD (T1OUT) | Pin 8 RXD, green |
 | GP1 | UART0 RX | TTL TXD (R1OUT) from RS-232 RXD (R1IN) | Pin 9 TXD, blue |
-| GP2 | WS2812B data | - | First LED DIN |
+| GP2 | WS2812B Data |  |  |
 
 Power ICCx and LED Boards from Pico **VBUS** 5V, MAX3232 TTL from Pico **3V3** 3.3V, and ensure that each ground pin is shared with Pico **GND**.
+
+![](https://raw.githubusercontent.com/Cetaceaqua/wavepass_pico/refs/heads/master/img/Wiring.png)
+
+*(Hand-drawn wiring diagram for ZY-MAX3232 module.)*
+![](https://raw.githubusercontent.com/Cetaceaqua/wavepass_pico/refs/heads/master/img/Wiring_Extra.png)
+
+*(Hand-drawn wiring diagram for HW-027 module, and common CH340 based USB RS232 download cable.)*
 
 ## LED Boards
 
