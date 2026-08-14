@@ -62,7 +62,7 @@ Use **whowechina**'s [Pico Series CLI Tool](https://whowechina.github.io/iidx_pi
 | `encrypted on` / `encrypted off` | Enable or disable the encrypted protocol. |
 | `interval 250..60000` | Set the repeated CardIO report interval in milliseconds. |
 | `level <idle> <active>` | Set reactive mode idle and active brightness. |
-| `light hid|reactive|white|breathe|rainbow|off` | Switch LED pattern. |
+| `light hid\|reactive\|white\|breathe\|rainbow\|off` | Switch LED pattern. |
 | `monitor on` / `monitor off` | Enable or disable raw UART logs. |
 | `save` | Save settings to internal flash. |
 | `factory` | Restore and save default settings. |
