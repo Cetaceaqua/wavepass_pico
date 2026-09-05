@@ -42,7 +42,7 @@ Power ICCx and LED Boards from Pico **VBUS** 5V, MAX3232 TTL from Pico **3V3** 3
 
 A modern ICCC reader usually contains 2 **FULL COLOR X3 BOARD**s, each with 3 RGB LEDs. They are controlled by a WS2811 controller on BIO2. 
 
-This repo includes my replacement design, **Konami WS2812B LED BD**, uses 3 WS2812B 5050 LEDs and 3 100nF (104) capacitors while retaining JST B5B-PH connectors. It can easily replace the original boards without modifying the reader.
+This repo includes my replacement design, **Konami WS2812B LED BD**, uses 3 WS2812B 5050 LEDs and 3 100nF (104) 0603 capacitors while retaining JST B5B-PH connectors. It can easily replace the original boards without modifying the reader.
 
 ## USB Functions
 
